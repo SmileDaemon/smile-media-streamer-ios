@@ -5,7 +5,9 @@
 //   - the getters answer, calls to the app don't throw, and the end-of-page script ran,
 //   - a value sent to the app (saveWake) is still there after a reload, so it went through the app and back,
 //   - a download link clicked from a script (like 📦 Repositories' ⬇ Download) reaches the PC with the page's sign-in
-//     cookie and the file lands in the Files app (the app's Documents folder) under the name the PC gives.
+//     cookie and the file lands in the Files app (the app's Documents folder) under the name the PC gives. GitHub's
+//     simulators can't reach iOS's background transfer service, so there the file comes through the app's own
+//     session (the fallback in Sources/Downloads.swift).
 // It saves a screenshot, the results and (on a failure) the app's log in build/smoke/. macOS with Xcode only.
 //
 //   node scripts/build.js --simulator && node scripts/smoke.js [path/to/SmileMediaStreamer.app]

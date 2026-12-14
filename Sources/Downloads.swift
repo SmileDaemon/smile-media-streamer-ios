@@ -11,7 +11,8 @@ func devLog(_ text: @autoclosure () -> String) {
 
 /// ⬇ Download, backups and 📷 captures (DownloadManager on Android). Downloads run in a background URL session, so a
 /// film keeps downloading after the app is closed. Files go to the app's Documents folder, which the Files app shows
-/// as On My iPhone › Smile Media Streamer; captures go to the photo library.
+/// as On My iPhone › Smile Media Streamer; captures go to the photo library. If iOS's background transfer service
+/// can't be reached, a download moves to a session inside the app, which only runs while the app is open.
 final class Downloads: NSObject, URLSessionDownloadDelegate {
     static let shared = Downloads()
 
@@ -22,8 +23,11 @@ final class Downloads: NSObject, URLSessionDownloadDelegate {
     /// A short message for the person (shown as a toast while the app is open).
     var onMessage: ((String) -> Void)?
 
-    private var finished: [Int: URL] = [:]
-    private var failures: [Int: String] = [:]
+    // keyed by Downloads.key: the two sessions each count their tasks from 1
+    private var finished: [String: URL] = [:]
+    private var failures: [String: String] = [:]
+    /// The requests started in this run (with their cookie), for moving one to the in-app session.
+    private var requests: [String: URLRequest] = [:]
     private var lastReport = Date.distantPast
 
     private lazy var session: URLSession = {
@@ -34,7 +38,20 @@ final class Downloads: NSObject, URLSessionDownloadDelegate {
         return URLSession(configuration: config, delegate: self, delegateQueue: .main)
     }()
 
+    /// For when iOS's background transfer service can't be reached (GitHub's simulators can't reach it; a phone could
+    /// fail the same way): the file still comes, but only while the app stays open.
+    private lazy var inApp: URLSession = {
+        let config = URLSessionConfiguration.default
+        config.httpCookieStorage = nil
+        config.urlCache = nil
+        return URLSession(configuration: config, delegate: self, delegateQueue: .main)
+    }()
+
     static var folder: URL { FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0] }
+
+    private static func key(_ session: URLSession, _ task: URLSessionTask) -> String {
+        (session.configuration.identifier == nil ? "app-" : "bg-") + String(task.taskIdentifier)
+    }
 
     func wake() { _ = session }
 
@@ -43,6 +60,7 @@ final class Downloads: NSObject, URLSessionDownloadDelegate {
         var request = URLRequest(url: url)
         for (name, value) in HTTPCookie.requestHeaderFields(with: cookies) { request.setValue(value, forHTTPHeaderField: name) }
         let task = session.downloadTask(with: request)
+        requests[Downloads.key(session, task)] = request
         task.resume()
         devLog("download task \(task.taskIdentifier) resumed in the background session")
         Notify.ask()
@@ -51,18 +69,19 @@ final class Downloads: NSObject, URLSessionDownloadDelegate {
     }
 
     func cancelAll() {
-        session.getAllTasks { tasks in tasks.forEach { $0.cancel() } }
+        for s in [session, inApp] { s.getAllTasks { tasks in tasks.forEach { $0.cancel() } } }
     }
 
     func report(force: Bool = false) {
         guard force || Date().timeIntervalSince(lastReport) > 0.5 else { return }
         lastReport = Date()
-        session.getAllTasks { tasks in
-            let running = tasks.filter { $0.state == .running || $0.state == .suspended }
+        let background = session, app = inApp // read here, on the main queue, not in the callbacks
+        background.getAllTasks { bgTasks in app.getAllTasks { appTasks in
+            let running = (bgTasks + appTasks).filter { $0.state == .running || $0.state == .suspended }
             let got = running.reduce(Int64(0)) { $0 + $1.countOfBytesReceived }
             let want = running.reduce(Int64(0)) { $0 + max(0, $1.countOfBytesExpectedToReceive) }
             DispatchQueue.main.async { self.onProgress?(got, want, running.count) }
-        }
+        } }
     }
 
     // MARK: URLSessionDownloadDelegate
@@ -74,8 +93,9 @@ final class Downloads: NSObject, URLSessionDownloadDelegate {
 
     /// The file must be moved before this returns.
     func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {
+        let k = Downloads.key(session, downloadTask)
         guard let http = downloadTask.response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
-            failures[downloadTask.taskIdentifier] = "the PC answered with error \((downloadTask.response as? HTTPURLResponse)?.statusCode ?? 0)"
+            failures[k] = "the PC answered with error \((downloadTask.response as? HTTPURLResponse)?.statusCode ?? 0)"
             return
         }
         let name = Downloads.fileName(disposition: http.value(forHTTPHeaderField: "Content-Disposition"),
@@ -83,25 +103,51 @@ final class Downloads: NSObject, URLSessionDownloadDelegate {
         let dest = Downloads.unique(Downloads.folder.appendingPathComponent(name))
         do {
             try FileManager.default.moveItem(at: location, to: dest)
-            finished[downloadTask.taskIdentifier] = dest
+            finished[k] = dest
         } catch {
-            failures[downloadTask.taskIdentifier] = error.localizedDescription
+            failures[k] = error.localizedDescription
         }
     }
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
         defer { report(force: true) }
-        let id = task.taskIdentifier
+        let k = Downloads.key(session, task)
+        let request = requests.removeValue(forKey: k) ?? task.originalRequest
         // status, file name and error code only: an error's full text carries the address it failed on
-        devLog("download task \(id) ended: status=\((task.response as? HTTPURLResponse)?.statusCode ?? 0) saved=\(finished[id]?.lastPathComponent ?? "-") failedEarlier=\(failures[id] != nil) error=\((error as NSError?).map { "\($0.domain) \($0.code)" } ?? "none")")
-        if let file = finished.removeValue(forKey: id) {
-            done(file, capture: task.originalRequest?.url?.path.contains("/api/captures/") == true)
+        devLog("download task \(k) ended: status=\((task.response as? HTTPURLResponse)?.statusCode ?? 0) saved=\(finished[k]?.lastPathComponent ?? "-") failedEarlier=\(failures[k] != nil) error=\((error as NSError?).map { "\($0.domain) \($0.code)" } ?? "none")")
+        if let file = finished.removeValue(forKey: k) {
+            done(file, capture: request?.url?.path.contains("/api/captures/") == true)
             return
         }
-        if let e = error as? URLError, e.code == .cancelled { failures[id] = nil; return }
-        let why = failures.removeValue(forKey: id) ?? error?.localizedDescription ?? "unknown error"
-        Notify.post(id: "dl-fail-\(id)", title: "Download failed", body: "Couldn't download the file: \(why)")
+        if let e = error as? URLError, e.code == .cancelled { failures[k] = nil; return }
+        // the background transfer service never took it on (nothing came back from the PC): fetch it in the app, once
+        if session.configuration.identifier != nil, task.response == nil, task.countOfBytesReceived == 0, failures[k] == nil,
+           let e = error as? URLError, Downloads.serviceMissing.contains(e.code), let request {
+            let again = inApp.downloadTask(with: request)
+            again.resume()
+            devLog("download task \(k) moved to the in-app session as app-\(again.taskIdentifier)")
+            onMessage?("Downloading inside the app: keep it open until the download is done.")
+            return
+        }
+        let why = failures.removeValue(forKey: k) ?? error?.localizedDescription ?? "unknown error"
+        Notify.post(id: "dl-fail-\(k)", title: "Download failed", body: "Couldn't download the file: \(why)")
         onMessage?("Download failed: \(why)")
+    }
+
+    /// How a background task ends when iOS's transfer service can't be reached: "unknown error" (-1) when the session
+    /// couldn't be set up, as on GitHub's simulators, or the service dropping or holding the session.
+    private static let serviceMissing: Set<URLError.Code> = [.unknown, .backgroundSessionWasDisconnected, .backgroundSessionInUseByAnotherProcess]
+
+    /// In-app session only (background sessions follow redirects on their own): the PC never redirects, so a redirect
+    /// to another address is refused and the sign-in cookie never follows it.
+    func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
+        let from = task.originalRequest?.url, to = request.url
+        let sameScheme = from?.scheme?.lowercased() == to?.scheme?.lowercased()
+        let sameHost = from?.host?.lowercased() == to?.host?.lowercased()
+        let same = sameScheme && sameHost && from?.port == to?.port
+        if !same { devLog("download task \(Downloads.key(session, task)) refused a redirect to another address") }
+        completionHandler(same ? request : nil) // nil: the task ends with the 3xx, reported as "the PC answered with error 3xx"
     }
 
     func urlSessionDidFinishEvents(forBackgroundURLSession session: URLSession) {

@@ -1,6 +1,10 @@
 # What's new
 
-Newest first. `scripts/source.js` copies the section for the version being released into the release notes and into SideStore and AltStore, so write it for the people who use the app, with each paragraph on one line (SideStore shows line breaks as they are).
+Newest first. `scripts/source.js` copies the section for the version being released into the release notes and into SideStore and AltStore, so write it for the people who use the app, with each paragraph on one line (SideStore shows line breaks as they are). Changes not released yet wait under "Not released yet"; rename that heading to the version when releasing.
+
+## Not released yet
+
+- If iOS's background download service can't be reached, ⬇ Download now fetches the file inside the app instead of failing. Keep the app open until the download is done.
 
 ## 1.0.0
 
