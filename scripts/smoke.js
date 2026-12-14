@@ -3,7 +3,9 @@
 // small stand-in for the PC (this script, on 127.0.0.1:8420), and checks from inside the app's web view that:
 //   - the page gets window.android, with platform "ios", and the app's name in the user agent,
 //   - the getters answer, calls to the app don't throw, and the end-of-page script ran,
-//   - a value sent to the app (saveWake) is still there after a reload, so it went through the app and back.
+//   - a value sent to the app (saveWake) is still there after a reload, so it went through the app and back,
+//   - a download link clicked from a script (like 📦 Repositories' ⬇ Download) reaches the PC with the page's sign-in
+//     cookie and the file lands in the Files app (the app's Documents folder) under the name the PC gives.
 // It saves a screenshot, the results and (on a failure) the app's log in build/smoke/. macOS with Xcode only.
 //
 //   node scripts/build.js --simulator && node scripts/smoke.js [path/to/SmileMediaStreamer.app]
@@ -17,6 +19,9 @@ const BUNDLE = 'local.videobrowser.companion';
 const PORT = 8420;
 const SERVER = `http://127.0.0.1:${PORT}`;
 const WAIT_MS = 180e3;
+// part 3's file: the name comes only as filename*=UTF-8''… (like the PC's saved repository files), not from <a download="…">
+const FILE_NAME = 'Smoke test é.apk';
+const FILE_BODY = 'Smile Media Streamer smoke test download\n';
 
 const sh = (cmd, args) => new Promise((resolve, reject) =>
   execFile(cmd, args, { encoding: 'utf8', maxBuffer: 64 << 20 }, (err, stdout, stderr) =>
@@ -47,6 +52,7 @@ h1{font-size:22px;color:#bf00ff}li{margin:6px 0}.ok{color:#5c5}.bad{color:#f55}<
   };
   const bool = v => typeof v === 'boolean';
   function first() {
+    document.cookie = 'smoke=yes; path=/; max-age=3600'; // stands in for the sign-in cookie; part 3's download must carry it
     check('window.android is there', () => [typeof A === 'object' && A !== null, typeof A]);
     check('window.android is frozen', () => [!!A && Object.isFrozen(A), '']);
     check('info() says iOS and has a version', () => { const s = A.info(), i = JSON.parse(s); return [i.platform === 'ios' && !!i.version && /^(iPhone|iPad)$/.test(i.device), s]; });
@@ -73,11 +79,17 @@ h1{font-size:22px;color:#bf00ff}li{margin:6px 0}.ok{color:#5c5}.bad{color:#f55}<
   }
   window.addEventListener('load', () => setTimeout(async () => {
     phase === 1 ? first() : second();
-    document.getElementById('phase').textContent = 'Part ' + phase + ' of 2';
+    document.getElementById('phase').textContent = 'Part ' + phase + ' of 3';
     document.getElementById('out').innerHTML = checks.map(c =>
       '<li class="' + (c.ok ? 'ok' : 'bad') + '">' + (c.ok ? '✓ ' : '✗ ') + c.name.replace(/</g, '&lt;') + '</li>').join('');
     try { await fetch('/smoke', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phase, checks, ua: navigator.userAgent }) }); } catch (e) {}
-    if (phase === 1) { sessionStorage.setItem('smokePhase', '2'); setTimeout(() => location.reload(), 1500); }
+    if (phase === 1) { sessionStorage.setItem('smokePhase', '2'); setTimeout(() => location.reload(), 1500); return; }
+    // part 3, once the screenshot is taken: a download link clicked from a script, as 📦 Repositories' ⬇ Download does
+    try { await fetch('/smoke/next'); } catch (e) {}
+    const a = document.createElement('a');
+    a.href = '/smoke/file'; a.download = 'wrong-name.bin';
+    document.body.append(a); a.click(); a.remove();
+    document.getElementById('phase').textContent = 'Part 3 of 3: a download';
   }, 300));
 })();
 </script></body></html>`;
@@ -85,13 +97,24 @@ h1{font-size:22px;color:#bf00ff}li{margin:6px 0}.ok{color:#5c5}.bad{color:#f55}<
 // ---- the stand-in for the PC ----
 const reports = {};
 const pageAgents = [];
-let finished;
+const fileRequests = [];
+let finished, letGo, fileAsked;
 const done = new Promise(r => { finished = r; });
+const go = new Promise(r => { letGo = r; });          // part 3 starts once the screenshot is taken
+const asked = new Promise(r => { fileAsked = r; });
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, SERVER);
   const send = (code, type, body = '') => { res.writeHead(code, { 'Content-Type': type, 'Cache-Control': 'no-store' }); res.end(body); };
   if (req.method === 'GET' && url.pathname === '/api/status') return send(200, 'application/json', JSON.stringify({ version: '0.0.0-smoke' }));
   if (req.method === 'GET' && url.pathname === '/') { pageAgents.push(req.headers['user-agent'] || ''); return send(200, 'text/html; charset=utf-8', PAGE); }
+  if (req.method === 'GET' && url.pathname === '/smoke/next') return void go.then(() => send(200, 'text/plain', 'go'));
+  if (req.method === 'GET' && url.pathname === '/smoke/file') {
+    fileRequests.push({ cookie: req.headers.cookie || '', ua: req.headers['user-agent'] || '' });
+    fileAsked();
+    res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': Buffer.byteLength(FILE_BODY),
+      'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(FILE_NAME)}`, 'Cache-Control': 'private, no-store' });
+    return res.end(FILE_BODY);
+  }
   if (req.method === 'POST' && url.pathname === '/smoke') {
     let body = '';
     req.setEncoding('utf8');
@@ -124,6 +147,28 @@ async function pickSimulator() {
   if (!rt || !type) throw new Error('No iPhone simulator or iOS runtime is installed (Xcode → Settings → Components).');
   const udid = (await simctl('create', 'Smoke test iPhone', type.identifier, rt.identifier)).trim();
   return { udid, name: type.name, runtime: rt.identifier };
+}
+
+// Part 3, checked from here: the file request reached the PC with the cookie, and the file is in the app's Documents folder.
+async function checkDownload(udid) {
+  const checks = [];
+  const check = (name, ok, detail = '') => checks.push({ name, ok: !!ok, detail });
+  const reached = await Promise.race([asked.then(() => true), sleep(60e3).then(() => false)]);
+  check('a download link clicked from a script reaches the PC', reached, reached ? '' : 'no request for the file within 60 s');
+  if (!reached) return { phase: 3, checks };
+  const cookie = fileRequests[0].cookie;
+  check('the download carries the page\'s sign-in cookie', /(^|;\s*)smoke=yes(;|$)/.test(cookie), cookie || 'no cookie');
+  let docs = '', names = [], file = null;
+  try { docs = path.join((await simctl('get_app_container', udid, BUNDLE, 'data')).trim(), 'Documents'); } catch (e) { names = [e.message]; }
+  for (let t = 0; docs && t < 90 && !file; t++) { // a background download: it lands when iOS hands it back to the app
+    try { names = fs.readdirSync(docs); } catch { names = []; }
+    file = names.find(n => n.normalize('NFC') === FILE_NAME.normalize('NFC'));
+    if (!file) await sleep(1000);
+  }
+  const body = file ? fs.readFileSync(path.join(docs, file), 'utf8') : null;
+  check('the file lands in the Files app under the PC\'s name', file && body === FILE_BODY,
+    file ? `${file}: ${JSON.stringify(body)}` : `Documents holds ${JSON.stringify(names)} after 90 s`);
+  return { phase: 3, checks };
 }
 
 async function collectLogs(udid) {
@@ -163,17 +208,23 @@ async function collectLogs(udid) {
   const timedOut = await Promise.race([done.then(() => false), sleep(WAIT_MS).then(() => true)]);
   await sleep(1500); // let the page draw the results before the screenshot
   await simctl('io', sim.udid, 'screenshot', path.join(OUT, 'screen.png')).then(() => log('Screenshot: build/smoke/screen.png'), e => log('No screenshot: ' + e.message));
+  if (reports[2]) {
+    log('Part 3: a download');
+    letGo();
+    reports[3] = await checkDownload(sim.udid);
+    log(`Part 3: ${reports[3].checks.filter(c => c.ok).length} of ${reports[3].checks.length} checks passed`);
+  }
 
   const problems = [];
   if (!pageAgents.length) problems.push('The app never loaded the page from the stand-in PC.');
   else if (!pageAgents.some(ua => /SmileVideoViewerIOS\//.test(ua))) problems.push(`The page request's user agent doesn't name the app: ${pageAgents[0]}`);
-  for (const phase of [1, 2]) {
+  for (const phase of [1, 2, 3]) {
     const r = reports[phase];
     if (!r) { problems.push(`Part ${phase} never reported${timedOut ? ` (waited ${WAIT_MS / 1000} s)` : ''}.`); continue; }
     for (const c of r.checks) console.log(`  ${c.ok ? '✓' : '✗'} ${c.name}${c.ok ? '' : `  [${c.detail}]`}`);
     for (const c of r.checks.filter(c => !c.ok)) problems.push(`${c.name}: ${c.detail || 'failed'}`);
   }
-  fs.writeFileSync(path.join(OUT, 'results.json'), JSON.stringify({ simulator: sim, pageAgents, reports, problems }, null, 2));
+  fs.writeFileSync(path.join(OUT, 'results.json'), JSON.stringify({ simulator: sim, pageAgents, fileRequests, reports, problems }, null, 2));
   if (problems.length) {
     await collectLogs(sim.udid);
     throw new Error('Smoke test failed:\n  - ' + problems.join('\n  - '));

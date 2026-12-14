@@ -48,7 +48,7 @@ Then, on the PC, open Smile Media Streamer's **Settings → Other devices** for 
 
 These need a Mac with Xcode, XcodeGen and Node.js. XcodeGen makes the Xcode project from `project.yml`, and xcodebuild compiles it without signing. The version comes from `VERSION`; the build number counts up for each build of the same version (`BUILD_NUMBER` overrides it). The generated `.xcodeproj`, `build/` and `dist/` aren't kept in git, and neither is anything that signs the app.
 
-**Without a Mac**, GitHub does it: the **Build** workflow (`.github/workflows/build.yml`) runs on GitHub's Mac machines for every push and pull request. It compiles the app, then `scripts/smoke.js` starts it in an iPhone simulator connected to a stand-in PC. From inside the app's web view, the test checks that the page gets the bridge, that the getters answer, and that a value sent to the app is still there after a reload. The run keeps the `.ipa` under **Artifacts** (SmileMediaStreamer-ios), plus a screenshot and the results (smoke-test).
+**Without a Mac**, GitHub does it: the **Build** workflow (`.github/workflows/build.yml`) runs on GitHub's Mac machines for every push and pull request. It compiles the app, then `scripts/smoke.js` starts it in an iPhone simulator connected to a stand-in PC. From inside the app's web view, the test checks that the page gets the bridge, that the getters answer, and that a value sent to the app is still there after a reload. It also checks that a download link sends its file to the Files app under the PC's name, with the sign-in cookie. The run keeps the `.ipa` under **Artifacts** (SmileMediaStreamer-ios), plus a screenshot and the results (smoke-test).
 
 ## Releasing
 
