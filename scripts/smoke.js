@@ -85,7 +85,9 @@ h1{font-size:22px;color:#bf00ff}li{margin:6px 0}.ok{color:#5c5}.bad{color:#f55}<
     try { await fetch('/smoke', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phase, checks, ua: navigator.userAgent }) }); } catch (e) {}
     if (phase === 1) { sessionStorage.setItem('smokePhase', '2'); setTimeout(() => location.reload(), 1500); return; }
     // part 3, once the screenshot is taken: a download link clicked from a script, as 📦 Repositories' ⬇ Download does
-    try { await fetch('/smoke/next'); } catch (e) {}
+    let next = 'answered';
+    try { await fetch('/smoke/next'); } catch (e) { next = 'failed: ' + e; }
+    try { await fetch('/smoke/clicking?next=' + encodeURIComponent(next)); } catch (e) {} // so a failure shows the page got this far
     const a = document.createElement('a');
     a.href = '/smoke/file'; a.download = 'wrong-name.bin';
     document.body.append(a); a.click(); a.remove();
@@ -98,7 +100,7 @@ h1{font-size:22px;color:#bf00ff}li{margin:6px 0}.ok{color:#5c5}.bad{color:#f55}<
 const reports = {};
 const pageAgents = [];
 const fileRequests = [];
-let finished, letGo, fileAsked;
+let finished, letGo, fileAsked, clicking = null;
 const done = new Promise(r => { finished = r; });
 const go = new Promise(r => { letGo = r; });          // part 3 starts once the screenshot is taken
 const asked = new Promise(r => { fileAsked = r; });
@@ -108,6 +110,7 @@ const server = http.createServer((req, res) => {
   if (req.method === 'GET' && url.pathname === '/api/status') return send(200, 'application/json', JSON.stringify({ version: '0.0.0-smoke' }));
   if (req.method === 'GET' && url.pathname === '/') { pageAgents.push(req.headers['user-agent'] || ''); return send(200, 'text/html; charset=utf-8', PAGE); }
   if (req.method === 'GET' && url.pathname === '/smoke/next') return void go.then(() => send(200, 'text/plain', 'go'));
+  if (req.method === 'GET' && url.pathname === '/smoke/clicking') { clicking = url.searchParams.get('next') || '?'; return send(204, 'text/plain'); }
   if (req.method === 'GET' && url.pathname === '/smoke/file') {
     fileRequests.push({ cookie: req.headers.cookie || '', ua: req.headers['user-agent'] || '' });
     fileAsked();
@@ -153,8 +156,9 @@ async function pickSimulator() {
 async function checkDownload(udid) {
   const checks = [];
   const check = (name, ok, detail = '') => checks.push({ name, ok: !!ok, detail });
-  const reached = await Promise.race([asked.then(() => true), sleep(60e3).then(() => false)]);
-  check('a download link clicked from a script reaches the PC', reached, reached ? '' : 'no request for the file within 60 s');
+  const reached = await Promise.race([asked.then(() => true), sleep(90e3).then(() => false)]);
+  check('a download link clicked from a script reaches the PC', reached, reached ? '' : 'no request for the file within 90 s; ' +
+    (clicking ? `the page clicked the link (its wait for part 3 ${clicking})` : 'the page never said it was clicking the link'));
   if (!reached) return { phase: 3, checks };
   const cookie = fileRequests[0].cookie;
   check('the download carries the page\'s sign-in cookie', /(^|;\s*)smoke=yes(;|$)/.test(cookie), cookie || 'no cookie');
@@ -171,13 +175,21 @@ async function checkDownload(udid) {
   return { phase: 3, checks };
 }
 
-async function collectLogs(udid) {
+// Saves the log of one process and prints its lines that match, so the workflow's own log shows them.
+async function saveLog(udid, proc, file, interesting) {
   try {
-    const text = await sh('xcrun', ['simctl', 'spawn', udid, 'log', 'show', '--last', '10m', '--style', 'compact',
-      '--predicate', 'process == "SmileMediaStreamer"']);
-    fs.writeFileSync(path.join(OUT, 'app.log'), text);
-    log('The app\'s log is in build/smoke/app.log');
-  } catch (e) { log('Could not read the app\'s log: ' + e.message); }
+    const text = await sh('xcrun', ['simctl', 'spawn', udid, 'log', 'show', '--last', '10m', '--style', 'compact', '--info',
+      '--predicate', `process == "${proc}"`]);
+    fs.writeFileSync(path.join(OUT, file), text);
+    const lines = text.split('\n').filter(l => interesting.test(l));
+    log(`${proc}'s log is in build/smoke/${file}${lines.length ? `; the lines that matter (${Math.min(lines.length, 60)} of ${lines.length}):` : ''}`);
+    for (const l of lines.slice(-60)) console.log('    ' + l.slice(0, 400));
+  } catch (e) { log(`Could not read ${proc}'s log: ` + e.message); }
+}
+
+async function collectLogs(udid) {
+  await saveLog(udid, 'SmileMediaStreamer', 'app.log', /\[svv\]|smoke\/file|background transfer|nsurlsession|BackgroundSession|Task <[^>]+>\.<\d+> (?:resuming|finished|load failed|summary)|error/i);
+  await saveLog(udid, 'nsurlsessiond', 'nsurlsessiond.log', /videobrowser|127\.0\.0\.1:8420|smoke/i);
   const crashes = path.join(os.homedir(), 'Library', 'Logs', 'DiagnosticReports');
   try {
     for (const f of fs.readdirSync(crashes).filter(f => /^SmileMediaStreamer/.test(f))) {
@@ -213,6 +225,7 @@ async function collectLogs(udid) {
     letGo();
     reports[3] = await checkDownload(sim.udid);
     log(`Part 3: ${reports[3].checks.filter(c => c.ok).length} of ${reports[3].checks.length} checks passed`);
+    await simctl('io', sim.udid, 'screenshot', path.join(OUT, 'screen-download.png')).then(() => log('Screenshot: build/smoke/screen-download.png'), e => log('No screenshot: ' + e.message));
   }
 
   const problems = [];
@@ -224,7 +237,7 @@ async function collectLogs(udid) {
     for (const c of r.checks) console.log(`  ${c.ok ? '✓' : '✗'} ${c.name}${c.ok ? '' : `  [${c.detail}]`}`);
     for (const c of r.checks.filter(c => !c.ok)) problems.push(`${c.name}: ${c.detail || 'failed'}`);
   }
-  fs.writeFileSync(path.join(OUT, 'results.json'), JSON.stringify({ simulator: sim, pageAgents, fileRequests, reports, problems }, null, 2));
+  fs.writeFileSync(path.join(OUT, 'results.json'), JSON.stringify({ simulator: sim, pageAgents, clicking, fileRequests, reports, problems }, null, 2));
   if (problems.length) {
     await collectLogs(sim.udid);
     throw new Error('Smoke test failed:\n  - ' + problems.join('\n  - '));

@@ -2,6 +2,13 @@ import Foundation
 import Photos
 import UniformTypeIdentifiers
 
+/// A line for the smoke test's copy of the app's log (build/smoke/app.log). Debug builds only: the installed app logs nothing.
+func devLog(_ text: @autoclosure () -> String) {
+    #if DEBUG
+    NSLog("[svv] %@", text())
+    #endif
+}
+
 /// ⬇ Download, backups and 📷 captures (DownloadManager on Android). Downloads run in a background URL session, so a
 /// film keeps downloading after the app is closed. Files go to the app's Documents folder, which the Files app shows
 /// as On My iPhone › Smile Media Streamer; captures go to the photo library.
@@ -37,6 +44,7 @@ final class Downloads: NSObject, URLSessionDownloadDelegate {
         for (name, value) in HTTPCookie.requestHeaderFields(with: cookies) { request.setValue(value, forHTTPHeaderField: name) }
         let task = session.downloadTask(with: request)
         task.resume()
+        devLog("download task \(task.taskIdentifier) resumed in the background session")
         Notify.ask()
         onMessage?("Downloading… It goes on with the app closed, and a notification says when it's done.")
         report(force: true)
@@ -84,6 +92,8 @@ final class Downloads: NSObject, URLSessionDownloadDelegate {
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
         defer { report(force: true) }
         let id = task.taskIdentifier
+        // status, file name and error code only: an error's full text carries the address it failed on
+        devLog("download task \(id) ended: status=\((task.response as? HTTPURLResponse)?.statusCode ?? 0) saved=\(finished[id]?.lastPathComponent ?? "-") failedEarlier=\(failures[id] != nil) error=\((error as NSError?).map { "\($0.domain) \($0.code)" } ?? "none")")
         if let file = finished.removeValue(forKey: id) {
             done(file, capture: task.originalRequest?.url?.path.contains("/api/captures/") == true)
             return

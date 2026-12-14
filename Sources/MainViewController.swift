@@ -264,6 +264,8 @@ final class MainViewController: UIViewController, WKNavigationDelegate, WKUIDele
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         guard let url = action.request.url else { return decisionHandler(.cancel) }
         let scheme = url.scheme?.lowercased() ?? ""
+        // no addresses in the log: the PC's own paths only, never its host or a query
+        devLog("navigation scheme=\(scheme) mine=\(isMine(url)) path=\(isMine(url) ? url.path : "-") download=\(action.shouldPerformDownload) mainFrame=\(action.targetFrame?.isMainFrame ?? false)")
         if scheme == "svv" { handleLink(url); return decisionHandler(.cancel) }
         if action.shouldPerformDownload { // <a download>: the PC's files download in the background; blobs (recovery codes) right here
             if isMine(url) { startDownload(url); return decisionHandler(.cancel) }
@@ -285,6 +287,7 @@ final class MainViewController: UIViewController, WKNavigationDelegate, WKUIDele
         guard response.isForMainFrame, disposition.lowercased().hasPrefix("attachment") || !response.canShowMIMEType else {
             return decisionHandler(.allow)
         }
+        devLog("attachment response mine=\(isMine(response.response.url)) path=\(isMine(response.response.url) ? response.response.url?.path ?? "-" : "-")")
         if let url = response.response.url, isMine(url) { startDownload(url); return decisionHandler(.cancel) }
         decisionHandler(.download)
     }
@@ -550,7 +553,10 @@ final class MainViewController: UIViewController, WKNavigationDelegate, WKUIDele
     // MARK: - downloads
 
     private func startDownload(_ url: URL) {
-        signInCookies { cookies in Downloads.shared.start(url, cookies: cookies) }
+        signInCookies { cookies in
+            devLog("download path=\(url.path) with \(cookies.count) cookie(s)") // only the PC's own links come here
+            Downloads.shared.start(url, cookies: cookies)
+        }
     }
 
     func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) { download.delegate = self }
