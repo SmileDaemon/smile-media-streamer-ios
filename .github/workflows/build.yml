@@ -1,0 +1,80 @@
+# Builds the app on GitHub's Mac machines, so nobody needs a Mac:
+#   - every push and pull request: compiles it, runs it in an iPhone simulator against a stand-in PC
+#     (scripts/smoke.js), and keeps the unsigned SmileMediaStreamer.ipa under the run's "Artifacts";
+#   - a tag like v1.0.0 (it must match VERSION): also publishes a GitHub release with the .ipa and source.json,
+#     the SideStore / AltStore source people install and update from (see README.md).
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Actions are pinned to a commit (the release tag is in the comment), so a moved tag can't change what runs.
+# To update one: gh api repos/actions/<name>/git/ref/tags/<tag> gives the new commit.
+jobs:
+  build:
+    name: Build and smoke test
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false # nothing later in the job uses git, so don't leave the token in the folder
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Build the unsigned .ipa
+        run: node scripts/build.js
+        env:
+          BUILD_NUMBER: ${{ github.run_number }}
+      - name: Build for the simulator
+        run: node scripts/build.js --simulator
+        env:
+          BUILD_NUMBER: ${{ github.run_number }}
+      - name: Smoke test in the iPhone simulator
+        run: node scripts/smoke.js
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: SmileMediaStreamer-ios
+          path: dist/SmileMediaStreamer.ipa
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: smoke-test
+          path: build/smoke/
+          if-no-files-found: ignore
+
+  release:
+    name: Publish the release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # only this job can make the release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: SmileMediaStreamer-ios
+          path: dist
+      - name: Check the tag matches VERSION
+        run: |
+          want="v$(tr -d '[:space:]' < VERSION)"
+          if [ "$GITHUB_REF_NAME" != "$want" ]; then echo "::error::The tag is $GITHUB_REF_NAME, but VERSION says $want."; exit 1; fi
+      - name: Make the SideStore / AltStore source and the release notes
+        run: node scripts/source.js dist/SmileMediaStreamer.ipa dist
+        env:
+          BUILD_NUMBER: ${{ github.run_number }}
+      - name: Publish the release
+        run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" dist/SmileMediaStreamer.ipa dist/source.json --title "Smile Media Streamer for iOS ${GITHUB_REF_NAME#v}" --notes-file dist/release-notes.md
+        env:
+          GH_TOKEN: ${{ github.token }}

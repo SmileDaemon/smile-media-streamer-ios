@@ -1,0 +1,21 @@
+# The Xcode project XcodeGen makes from project.yml (it holds your team id once you pick one in Xcode)
+*.xcodeproj/
+*.xcworkspace/
+# Xcode's per-user state and build output
+xcuserdata/
+DerivedData/
+build/
+dist/
+*.ipa
+# Anything that signs the app or belongs to one developer account: never in this public repository
+*.mobileprovision
+*.provisionprofile
+*.p12
+*.cer
+*.certSigningRequest
+*.p8
+*.local.xcconfig
+ExportOptions*.plist
+# Other
+.DS_Store
+node_modules/

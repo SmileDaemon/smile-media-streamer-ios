@@ -1,0 +1,42 @@
+# Smile Media Streamer for iPhone and iPad.
+# XcodeGen (brew install xcodegen) turns this file into SmileMediaStreamer.xcodeproj. scripts/build.js runs it;
+# the .xcodeproj isn't kept in git. The version comes from the VERSION file at build time (MARKETING_VERSION below
+# is only the fallback when the project is opened in Xcode by hand). See README.md.
+name: SmileMediaStreamer
+options:
+  bundleIdPrefix: local.videobrowser
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  SmileMediaStreamer:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources
+      - path: Resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: local.videobrowser.companion
+        PRODUCT_NAME: SmileMediaStreamer
+        INFOPLIST_FILE: Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        CODE_SIGN_STYLE: Automatic
+        SUPPORTS_MACCATALYST: NO
+schemes:
+  SmileMediaStreamer:
+    build:
+      targets:
+        SmileMediaStreamer: all
+    run:
+      config: Debug
+    archive:
+      config: Release
