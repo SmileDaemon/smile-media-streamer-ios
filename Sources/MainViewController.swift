@@ -415,7 +415,8 @@ final class MainViewController: UIViewController, WKNavigationDelegate, WKUIDele
     private func info() -> [String: Any] {
         ["version": App.version, "versionCode": App.build, "server": server ?? "", "tailscale": false, "tv": false,
          "platform": "ios", "ios": UIDevice.current.systemVersion,
-         "device": UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone"]
+         "device": UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone",
+         "nativeCluster": true] // playNative takes { cluster } (a cluster video); 0.1.1 and older don't
     }
 
     private func bridgeState() -> [String: Any] {
@@ -496,12 +497,16 @@ final class MainViewController: UIViewController, WKNavigationDelegate, WKUIDele
         refreshBridge()
     }
 
-    /// { state: playing|paused|closed, title, subtitle, position, duration (ms), hasPrev, hasNext }
+    /// { state: playing|paused|closed, kind: 'music' or none, title, subtitle, album, artwork, position, duration (ms), hasPrev, hasNext }
     private func playerState(_ json: String) {
         guard let s = Json.parse(json) else { return }
-        playing = Json.str(s["state"]) == "playing"
+        playing = Json.str(s["state"]) == "playing" && Json.str(s["kind"]) != "music" // the home indicator hides for videos only
         NowPlaying.update(s)
         setNeedsUpdateOfHomeIndicatorAutoHidden()
+        // a song's cover for the lock screen: only the PC's own cover addresses, fetched with the sign-in cookie
+        if let address = NowPlaying.takeCoverToFetch(), let url = URL(string: address), isMine(url), url.path.hasPrefix("/api/music/cover/") {
+            signInCookies { cookies in NowPlaying.fetchCover(address, url: url, cookies: cookies) }
+        }
     }
 
     /// From the lock screen, Control Center or headphones.
@@ -511,15 +516,19 @@ final class MainViewController: UIViewController, WKNavigationDelegate, WKUIDele
 
     // MARK: - the phone's own player
 
-    /// json: { id, title, start, hls, audioCount } or, for a video on another PC, { id, peer, title, start }
+    /// json: { id, title, start, hls, audioCount }; for a video on another PC { id, peer, title, start }; for a video in
+    /// the cluster { cluster, title, start }, where cluster is its key as the page put it in /clusterstream/<key>
     private func playNative(_ json: String) {
         guard nativePlayer == nil, let server, let o = Json.parse(json) else { return }
-        let id = Json.str(o["id"])
-        guard id.isVideoId else { return }
+        // the key is encodeURIComponent's characters only (no / ? #), within the PC's 300-character limit
+        let cluster = Json.str(o["cluster"])
+        let fromCluster = cluster.count <= 300 && cluster.matches("^[A-Za-z0-9%._~!*'()-]+\\z") && !cluster.matches("^\\.+\\z")
+        let id = fromCluster ? cluster : Json.str(o["id"])
+        guard fromCluster || id.isVideoId else { return }
         let peer = Json.str(o["peer"])
-        let fromPeer = peer.matches("^[a-f0-9]{1,32}$")
-        let request = NativePlayer.Request(id: id, peer: fromPeer ? peer : nil, title: Json.str(o["title"]),
-                                           start: Json.num(o["start"]), hls: !fromPeer && (o["hls"] as? Bool ?? false))
+        let fromPeer = !fromCluster && peer.matches("^[a-f0-9]{1,32}$")
+        let request = NativePlayer.Request(id: id, peer: fromPeer ? peer : nil, cluster: fromCluster, title: Json.str(o["title"]),
+                                           start: Json.num(o["start"]), hls: !fromPeer && !fromCluster && (o["hls"] as? Bool ?? false))
         signInCookies { [weak self] cookies in
             guard let self, self.nativePlayer == nil else { return }
             NowPlaying.paused = true

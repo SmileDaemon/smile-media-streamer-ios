@@ -58,7 +58,8 @@ h1{font-size:22px;color:#bf00ff}li{margin:6px 0}.ok{color:#5c5}.bad{color:#f55}<
     check('window.android is there', () => [typeof A === 'object' && A !== null, typeof A]);
     check('window.android is frozen', () => [!!A && Object.isFrozen(A), '']);
     check('info() says iOS and has a version', () => { const s = A.info(), i = JSON.parse(s); return [i.platform === 'ios' && !!i.version && /^(iPhone|iPad)$/.test(i.device), s]; });
-    check('the user agent names the app', () => [/SmileVideoViewerIOS\\/\\d/.test(navigator.userAgent), navigator.userAgent]);
+    check('info() offers the phone player for cluster videos', () => { const s = A.info(); return [JSON.parse(s).nativeCluster === true, s]; });
+    check('the user agent names the app',() => [/SmileVideoViewerIOS\\/\\d/.test(navigator.userAgent), navigator.userAgent]);
     check('the getters answer straight away', () => {
       const v = [A.alertsOn(), A.canWake(), A.systemDark(), A.wakeInfo(), A.alertToken()];
       return [bool(v[0]) && bool(v[1]) && bool(v[2]) && typeof v[3] === 'string' && typeof v[4] === 'string', JSON.stringify(v)];
@@ -69,6 +70,8 @@ h1{font-size:22px;color:#bf00ff}li{margin:6px 0}.ok{color:#5c5}.bad{color:#f55}<
       A.keepScreenOn(true);
       A.setTheme('dark', '#0f1115');
       A.playerState(JSON.stringify({ state: 'paused', title: 'Smoke test', subtitle: '', position: 0, duration: 60000, hasPrev: false, hasNext: false }));
+      A.playerState(JSON.stringify({ state: 'paused', kind: 'music', title: 'Smoke song', subtitle: 'Smoke artist', album: 'Smoke album',
+        artwork: location.origin + '/api/music/cover/1?1', position: 0, duration: 60000, hasPrev: false, hasNext: true }));
       A.playerState(JSON.stringify({ state: 'closed' }));
       A.keepScreenOn(false);
       return [true, ''];

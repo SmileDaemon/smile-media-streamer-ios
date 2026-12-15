@@ -3,16 +3,18 @@ import UIKit
 
 /// The phone's own player (NativePlayerActivity on Android): Apple's AVPlayerViewController, which offers the
 /// file's sound tracks and subtitles, AirPlay and picture-in-picture, and goes on playing with the screen locked. It
-/// plays the PC's /stream/<id> (or the adaptive /api/hls/<id>/master.m3u8) with the app's sign-in cookie, and hands
-/// the position back to the page when it closes.
+/// plays the PC's /stream/<id> (or the adaptive /api/hls/<id>/master.m3u8), a peer's /peerstream/<peer>/<id> or a
+/// cluster video's /clusterstream/<key> with the app's sign-in cookie, and hands the position (and the video's length)
+/// back to the page when it closes.
 ///
 /// iPhones play MP4 / MOV / M4V (H.264, HEVC; AAC, AC3, E-AC3) themselves. Anything else (MKV, AVI, WebM…) fails to
 /// open, and the player then switches to the adaptive stream, which the PC converts as it goes. That stream carries
 /// only the file's first sound track.
 final class NativePlayer: NSObject, AVPlayerViewControllerDelegate {
     struct Request {
-        let id: String
+        let id: String      // a cluster video's id is its key, as the page put it in /clusterstream/<key>
         let peer: String?   // a video on another PC (peers.js), played through this one
+        let cluster: Bool   // a video in the cluster (cluster.js), played through this PC
         let title: String
         let start: Double
         let hls: Bool
@@ -63,7 +65,8 @@ final class NativePlayer: NSObject, AVPlayerViewControllerDelegate {
         startAt = seconds
         started = false
         let path: String
-        if let peer = request.peer { path = "peerstream/\(peer)/\(request.id)" }
+        if request.cluster { path = "clusterstream/\(request.id)" }
+        else if let peer = request.peer { path = "peerstream/\(peer)/\(request.id)" }
         else { path = hls ? "api/hls/\(request.id)/master.m3u8" : "stream/\(request.id)" }
         guard let url = URL(string: server + path) else { return fail("That video's address isn't valid.") }
 
@@ -115,7 +118,7 @@ final class NativePlayer: NSObject, AVPlayerViewControllerDelegate {
     /// A format this iPhone can't play → the adaptive stream (the PC converts it); the adaptive stream failing → the original file.
     private func playbackFailed(_ error: Error?) {
         guard !finished else { return }
-        if !triedOther && request.peer == nil {
+        if !triedOther && request.peer == nil && !request.cluster { // peers and the cluster have no adaptive stream
             triedOther = true
             open(hls: !usingHls, at: currentSeconds)
             return
@@ -134,13 +137,15 @@ final class NativePlayer: NSObject, AVPlayerViewControllerDelegate {
         guard !finished else { return }
         finished = true
         var t = currentSeconds
-        if ended, let d = player.currentItem?.duration.seconds, d.isFinite { t = d }
+        let length = player.currentItem?.duration.seconds ?? 0
+        let d = started && length.isFinite && length > 0 ? length : 0 // a cluster video's position is saved with its length
+        if ended, d > 0 { t = d }
         player.pause()
         statusWatch = nil
         itemWatchers.forEach { NotificationCenter.default.removeObserver($0) }
         itemWatchers = []
         player.replaceCurrentItem(with: nil)
-        onDone(["id": request.id, "t": t.isFinite ? t : 0, "ended": ended])
+        onDone(["id": request.id, "t": t.isFinite ? t : 0, "d": d, "ended": ended, "cluster": request.cluster])
     }
 
     private func fail(_ message: String) {
@@ -149,7 +154,7 @@ final class NativePlayer: NSObject, AVPlayerViewControllerDelegate {
         player.pause()
         player.replaceCurrentItem(with: nil)
         if controller.presentingViewController != nil { controller.dismiss(animated: true) }
-        onDone(["id": request.id, "t": startAt.isFinite ? startAt : 0, "ended": false, "error": message])
+        onDone(["id": request.id, "t": startAt.isFinite ? startAt : 0, "ended": false, "cluster": request.cluster, "error": message])
     }
 
     /// The app's screen is showing again. If the player went away without telling us (and isn't in picture-in-picture), it was closed.

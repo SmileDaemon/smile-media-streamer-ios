@@ -10,13 +10,14 @@ It is native Swift (UIKit and WebKit, no third-party libraries) and needs iOS 16
 | Swipe from the left edge to step back, like Esc on the desktop (dialog → player → details → library) | `MainViewController.edgeSwipe` → `window.__androidBack` |
 | Fullscreen video turns to landscape | `MainViewController.fullscreenChanged` |
 | Lock screen, Control Center and headphone/Bluetooth controls | `NowPlaying` ↔ `window.__androidMedia` |
-| Screen stays on while playing; home indicator hides | bridge `keepScreenOn`, `prefersHomeIndicatorAutoHidden` |
+| 🎵 Music: song, artist, album and the album's cover on the lock screen, playing on with the screen locked | `NowPlaying` (playerState `kind: 'music'`; the cover comes from the PC with the sign-in cookie) |
+| Screen stays on while a video plays; home indicator hides | bridge `keepScreenOn`, `prefersHomeIndicatorAutoHidden` |
 | ⬇ Download and backups go to the Files app (On My iPhone › Smile Media Streamer) and keep going with the app closed; 📷 captures go to Photos | `Downloads` (background URL session) |
 | Restore from file, 📥 upload from this device | WebKit's own file picker |
 | "Can't reach your PC" screen with Try again / Wake the PC / Open Tailscale / Change PC | `MainViewController.showError`, `ErrorView` |
 | Wake the PC (Wake-on-LAN) from that screen; home network only | `WakeOnLan`, bridge `saveWake`, `/api/wol` |
 | Share sheet (watch-together invites) and a notification for "Continue … on this phone?" | bridge `share`, `notify` |
-| The phone's own player (AVPlayerViewController): sound tracks and subtitles, AirPlay, picture-in-picture, background playback | `NativePlayer`, bridge `playNative`, `window.__androidNativeDone` |
+| The phone's own player (AVPlayerViewController): sound tracks and subtitles, AirPlay, picture-in-picture, background playback; also for videos on a linked PC or in the 🖧 cluster (info `nativeCluster`) | `NativePlayer`, bridge `playNative`, `window.__androidNativeDone` |
 | New-episode alerts while the app is closed, with an alerts-only token | `Alerts` (BGAppRefreshTask), bridge `setAlerts`, `/api/alert-token` |
 | A tapped notification opens that video (or the Announcements page) | `MainViewController.open` → `window.__androidOpen` / `__androidView` |
 | Day / night colors follow the page; "Match my phone" follows iOS | bridge `setTheme`, `systemDark` |
