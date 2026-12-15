@@ -1,8 +1,9 @@
 # Builds the app on GitHub's Mac machines, so nobody needs a Mac:
 #   - every push and pull request: compiles it, runs it in an iPhone simulator against a stand-in PC
 #     (scripts/smoke.js), and keeps the unsigned SmileMediaStreamer.ipa under the run's "Artifacts";
-#   - a tag like v1.0.0 (it must match VERSION): also publishes a GitHub release with the .ipa and source.json,
-#     the SideStore / AltStore source people install and update from (see README.md).
+#   - a tag like v0.1.1 (it must match VERSION): also publishes a GitHub release with the .ipa and source.json,
+#     the SideStore / AltStore source people install and update from (see README.md). The new release is marked
+#     Latest even though v1.0.0 has a higher number, because the source's address follows the Latest release.
 name: Build
 
 on:
@@ -75,6 +76,6 @@ jobs:
         env:
           BUILD_NUMBER: ${{ github.run_number }}
       - name: Publish the release
-        run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" dist/SmileMediaStreamer.ipa dist/source.json --title "Smile Media Streamer for iOS ${GITHUB_REF_NAME#v}" --notes-file dist/release-notes.md
+        run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" dist/SmileMediaStreamer.ipa dist/source.json --latest --title "Smile Media Streamer for iOS ${GITHUB_REF_NAME#v}" --notes-file dist/release-notes.md
         env:
           GH_TOKEN: ${{ github.token }}

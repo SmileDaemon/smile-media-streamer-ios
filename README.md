@@ -46,15 +46,17 @@ Then, on the PC, open Smile Media Streamer's **Settings → Other devices** for 
     node scripts/smoke.js               # runs that build in a simulator against a stand-in PC
     node scripts/build.js --project     # only the Xcode project
 
-These need a Mac with Xcode, XcodeGen and Node.js. XcodeGen makes the Xcode project from `project.yml`, and xcodebuild compiles it without signing. The version comes from `VERSION`; the build number counts up for each build of the same version (`BUILD_NUMBER` overrides it). The generated `.xcodeproj`, `build/` and `dist/` aren't kept in git, and neither is anything that signs the app.
+These need a Mac with Xcode, XcodeGen and Node.js. XcodeGen makes the Xcode project from `project.yml`, and xcodebuild compiles it without signing. The version comes from `VERSION`; the build number counts up with each build and never goes back to 1 (`BUILD_NUMBER` overrides it). The generated `.xcodeproj`, `build/` and `dist/` aren't kept in git, and neither is anything that signs the app.
 
 **Without a Mac**, GitHub does it: the **Build** workflow (`.github/workflows/build.yml`) runs on GitHub's Mac machines for every push and pull request. It compiles the app, then `scripts/smoke.js` starts it in an iPhone simulator connected to a stand-in PC. From inside the app's web view, the test checks that the page gets the bridge, that the getters answer, and that a value sent to the app is still there after a reload. It also checks that a download link sends its file to the Files app under the PC's name, with the sign-in cookie. The run keeps the `.ipa` under **Artifacts** (SmileMediaStreamer-ios), plus a screenshot and the results (smoke-test).
 
 ## Releasing
 
+Version numbers stay below 1.0 while Smile Media Streamer is still being finished. The first release came out as 1.0.0 before that rule; it counts as 0.1.0, and 0.1.1 follows it. Each new version needs a higher number than the last 0.x release, because SideStore only offers a higher number as an update (AltStore offers any change).
+
 1. Put the new version in `VERSION`, and add a `## <version>` section at the top of `CHANGES.md`, written for the people who use the app.
 2. Push, and check that the Build run passes.
-3. Tag it: `git tag v1.0.1 && git push origin v1.0.1`. The workflow builds it again, checks that the tag matches `VERSION`, and publishes a release with the `.ipa`, `source.json` (`scripts/source.js`, the SideStore / AltStore source) and the notes.
+3. Tag it: `git tag v0.1.2 && git push origin v0.1.2`. The workflow builds it again, checks that the tag matches `VERSION`, and publishes a release with the `.ipa`, `source.json` (`scripts/source.js`, the SideStore / AltStore source) and the notes.
 
 ## How the page talks to the app
 

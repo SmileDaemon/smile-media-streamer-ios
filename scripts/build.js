@@ -8,7 +8,7 @@
 //   node scripts/build.js --project    only makes SmileMediaStreamer.xcodeproj, to open in Xcode
 //                                      (choose your team under Signing & Capabilities, then Run).
 //
-// The version comes from the VERSION file. The build number counts up for every build of the same version;
+// The version comes from the VERSION file. The build number counts up with every build, whatever the version;
 // BUILD_NUMBER overrides it (the workflow passes GitHub's run number).
 const fs = require('fs'), path = require('path'), os = require('os');
 const { execFileSync } = require('child_process');
@@ -34,11 +34,11 @@ if (!has('xcodegen')) fail('XcodeGen is not installed. Install it with: brew ins
 
 // ---- version: VERSION, plus a build number ----
 const version = fs.readFileSync(path.join(ROOT, 'VERSION'), 'utf8').trim();
-if (!/^\d+\.\d+(\.\d+)?$/.test(version)) fail(`VERSION should hold a version like 1.0.0, not "${version}".`);
+if (!/^\d+\.\d+(\.\d+)?$/.test(version)) fail(`VERSION should hold a version like 0.1.1, not "${version}".`);
 let build = parseInt(process.env.BUILD_NUMBER, 10) || 0;
 if (!build) {
-  build = 1;
-  try { const prev = JSON.parse(fs.readFileSync(path.join(DEST, 'version.json'), 'utf8')); if (prev.version === version) build = (prev.build || 1) + 1; } catch {}
+  build = 2; // the 1.0.0 release was build 2: a build number never goes back to 1
+  try { const prev = JSON.parse(fs.readFileSync(path.join(DEST, 'version.json'), 'utf8')); build = Math.max(build, (prev.build || 1) + 1); } catch {}
 }
 log(`Smile Media Streamer for iOS ${version} (build ${build})`);
 

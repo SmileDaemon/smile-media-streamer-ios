@@ -5,8 +5,9 @@ Newest first. `scripts/source.js` copies the section for the version being relea
 ## Not released yet
 
 - If iOS's background download service can't be reached, ⬇ Download now fetches the file inside the app instead of failing. Keep the app open until the download is done.
+- Version numbers now stay below 1.0 while Smile Media Streamer is still being finished, so this version follows 1.0.0, which now counts as 0.1.0. AltStore offers it as an update. SideStore only offers higher numbers, so if you have 1.0.0, install this version once by hand: download SmileMediaStreamer.ipa from this version's GitHub release and add it with "+" in SideStore. It replaces 1.0.0 and keeps your settings, and later versions update as usual.
 
-## 1.0.0
+## 0.1.0 (published as 1.0.0)
 
 The first version of Smile Media Streamer for iPhone and iPad. It connects to the PC running Smile Media Streamer and shows your whole library, with the iPhone's own touches:
 
