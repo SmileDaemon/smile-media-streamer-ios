@@ -6,6 +6,7 @@ Newest first. `scripts/source.js` copies the section for the version being relea
 
 - Music from your PC's 🎵 Music shows the song, the artist, the album and its cover on the lock screen and in Control Center, and keeps playing with the screen locked.
 - Videos from your linked PCs (🖧) can play in the phone's own player too: tap 🎧 Phone player. Where you stopped is saved.
+- The SideStore / AltStore source has a new address that won't change again: https://raw.githubusercontent.com/SmileDaemon/smile-media-streamer-ios/store/source.json. Versions below 1.0 are now marked as pre-releases, so the old address (ending in releases/latest/download/source.json) stopped working. If you added the old one, open Sources, remove it, then add the new one. The app stays installed with its settings.
 
 ## 0.1.1
 

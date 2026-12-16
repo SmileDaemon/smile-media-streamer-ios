@@ -28,9 +28,11 @@ iPhones only install apps signed under Apple's rules, so the app isn't handed ou
 
 - **SideStore or AltStore (recommended):** add this source once, then install Smile Media Streamer from it. New versions show up there.
 
-      https://github.com/SmileDaemon/smile-media-streamer-ios/releases/latest/download/source.json
+      https://raw.githubusercontent.com/SmileDaemon/smile-media-streamer-ios/store/source.json
 
-- **Sideloadly (Windows or Mac), or "+" in SideStore or AltStore:** download `SmileMediaStreamer.ipa` from the latest release and open it there.
+  **Added the old address?** Until version 0.1.1 the source was at `…/releases/latest/download/source.json`. That address stopped working when versions below 1.0 became pre-releases, so no new versions show up from it. In SideStore or AltStore, open **Sources**, remove the Smile Media Streamer source, then add the address above. The app stays installed with its settings. Remove the old one first, because both have the same identifier and a second one isn't accepted.
+
+- **Sideloadly (Windows or Mac), or "+" in SideStore or AltStore:** download `SmileMediaStreamer.ipa` from the newest release and open it there.
 
 AltServer (for AltStore) and Sideloadly run on Windows. They need iTunes and iCloud from Apple's website, not the Microsoft Store versions.
 
@@ -53,11 +55,12 @@ These need a Mac with Xcode, XcodeGen and Node.js. XcodeGen makes the Xcode proj
 
 ## Releasing
 
-Version numbers stay below 1.0 while Smile Media Streamer is still being finished. The first release came out as 1.0.0 before that rule; it counts as 0.1.0, and 0.1.1 follows it. Each new version needs a higher number than the last 0.x release, because SideStore only offers a higher number as an update (AltStore offers any change).
+Version numbers stay below 1.0 while Smile Media Streamer is still being finished. The first release came out as 1.0.0 before that rule; it counts as 0.1.0, and 0.1.1 follows it. Each new version needs a higher number than the last 0.x release, because SideStore only offers a higher number as an update (AltStore offers any change). Versions below 1.0 are published as pre-releases, so GitHub marks none of them Latest. The source's address doesn't depend on that: the workflow puts each release's `source.json` on the `store` branch (`scripts/publish-source.js`), which holds nothing else.
 
 1. Put the new version in `VERSION`, and add a `## <version>` section at the top of `CHANGES.md`, written for the people who use the app.
 2. Push, and check that the Build run passes.
-3. Tag it: `git tag v0.1.2 && git push origin v0.1.2`. The workflow builds it again, checks that the tag matches `VERSION`, and publishes a release with the `.ipa`, `source.json` (`scripts/source.js`, the SideStore / AltStore source) and the notes.
+3. Tag it: `git tag v0.1.2 && git push origin v0.1.2`. The workflow builds it again, checks that the tag matches `VERSION`, and publishes a release with the `.ipa`, `source.json` (`scripts/source.js`, the SideStore / AltStore source) and the notes. Then it puts that `source.json` on the `store` branch, where SideStore and AltStore read it.
+4. If that last step fails, or for a release made before the `store` branch existed, run the **Source** workflow (Actions → Source → Run workflow) with the release's tag. It refuses a version older than the one already on the branch.
 
 ## How the page talks to the app
 

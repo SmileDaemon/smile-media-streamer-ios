@@ -1,9 +1,10 @@
 # Builds the app on GitHub's Mac machines, so nobody needs a Mac:
 #   - every push and pull request: compiles it, runs it in an iPhone simulator against a stand-in PC
 #     (scripts/smoke.js), and keeps the unsigned SmileMediaStreamer.ipa under the run's "Artifacts";
-#   - a tag like v0.1.1 (it must match VERSION): also publishes a GitHub release with the .ipa and source.json,
-#     the SideStore / AltStore source people install and update from (see README.md). The new release is marked
-#     Latest even though v1.0.0 has a higher number, because the source's address follows the Latest release.
+#   - a tag like v0.1.2 (it must match VERSION): also publishes a GitHub release with the .ipa and source.json,
+#     the SideStore / AltStore source people install and update from (see README.md), and puts that source.json on
+#     the "store" branch, whose address never changes (scripts/publish-source.js). Versions below 1.0 are published
+#     as pre-releases, which GitHub never marks Latest, so nothing may depend on releases/latest.
 name: Build
 
 on:
@@ -76,6 +77,14 @@ jobs:
         env:
           BUILD_NUMBER: ${{ github.run_number }}
       - name: Publish the release
-        run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" dist/SmileMediaStreamer.ipa dist/source.json --latest --title "Smile Media Streamer for iOS ${GITHUB_REF_NAME#v}" --notes-file dist/release-notes.md
+        run: |
+          case "$GITHUB_REF_NAME" in v0.*) kind=--prerelease ;; *) kind=--latest ;; esac # below 1.0: a pre-release
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" dist/SmileMediaStreamer.ipa dist/source.json "$kind" --title "Smile Media Streamer for iOS ${GITHUB_REF_NAME#v}" --notes-file dist/release-notes.md
+        env:
+          GH_TOKEN: ${{ github.token }}
+      # after the release, so the .ipa that source.json points to is already there when SideStore reads it.
+      # If this step fails, the Source workflow (source.yml) puts the release's source.json there by hand.
+      - name: Put the source on the store branch
+        run: node scripts/publish-source.js dist/source.json
         env:
           GH_TOKEN: ${{ github.token }}

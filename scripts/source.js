@@ -1,7 +1,8 @@
 'use strict';
 // Writes what a GitHub release of the app needs, next to the .ipa:
 //   source.json        a SideStore / AltStore source. People add
-//                      https://github.com/<repo>/releases/latest/download/source.json once and get every update there.
+//                      https://raw.githubusercontent.com/<repo>/store/source.json once and get every update there
+//                      (scripts/publish-source.js puts it on that branch after the release is out).
 //   release-notes.md   the release's text: the version's section of CHANGES.md and how to install.
 //
 //   BUILD_NUMBER=<the .ipa's build number> node scripts/source.js dist/SmileMediaStreamer.ipa dist
@@ -23,6 +24,7 @@ const version = fs.readFileSync(path.join(ROOT, 'VERSION'), 'utf8').trim();
 const tag = `v${version}`;
 const site = `https://github.com/${repo}`;
 const raw = `https://raw.githubusercontent.com/${repo}/main`;
+const sourceURL = `https://raw.githubusercontent.com/${repo}/store/source.json`; // not releases/latest: versions below 1.0 are pre-releases
 const downloadURL = `${site}/releases/download/${tag}/SmileMediaStreamer.ipa`;
 const data = fs.readFileSync(ipa);
 const size = data.length;
@@ -82,7 +84,9 @@ ${whatsNew}
 ## Installing
 
 - **SideStore or AltStore:** add this source once, then install Smile Media Streamer from it. New versions show up there.
-  \`${site}/releases/latest/download/source.json\`
+  \`${sourceURL}\`
+
+  Added the old address, ending in releases/latest/download/source.json? It stopped working: remove that source, then add this one. The app stays installed.
 - **Sideloadly, or "+" in SideStore or AltStore:** download \`SmileMediaStreamer.ipa\` below.
 
 It needs iOS ${minOS} or newer and a PC running [Smile Media Streamer](https://github.com/SmileDaemon/smile-media-streamer). On iOS 16 and newer, turn on Settings → Privacy & Security → Developer Mode once. More in the [README](${site}#installing-it).

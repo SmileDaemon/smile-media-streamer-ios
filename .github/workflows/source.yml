@@ -1,0 +1,37 @@
+# Puts a release's source.json on the "store" branch by hand (Actions → Source → Run workflow, with the release's
+# tag): for a release made before the branch existed, or when the release run couldn't put it there.
+# The Build workflow does this by itself for each new release; see scripts/publish-source.js.
+name: Source
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The release whose source.json goes on the store branch, like v0.1.1
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  source:
+    name: Put a release's source on the store branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write # only this job writes, and only to the store branch
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Download the release's source.json
+        run: |
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]; then echo "::error::That isn't a tag like v0.1.1."; exit 1; fi # the whole value, not line by line
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern source.json --dir dist
+        env:
+          TAG: ${{ inputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+      - name: Put it on the store branch
+        run: node scripts/publish-source.js dist/source.json
+        env:
+          GH_TOKEN: ${{ github.token }}
