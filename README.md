@@ -59,7 +59,7 @@ Version numbers stay below 1.0 while Smile Media Streamer is still being finishe
 
 1. Put the new version in `VERSION`, and add a `## <version>` section at the top of `CHANGES.md`, written for the people who use the app.
 2. Push, and check that the Build run passes.
-3. Tag it: `git tag v0.1.2 && git push origin v0.1.2`. The workflow builds it again, checks that the tag matches `VERSION`, and publishes a release with the `.ipa`, `source.json` (`scripts/source.js`, the SideStore / AltStore source) and the notes. Then it puts that `source.json` on the `store` branch, where SideStore and AltStore read it.
+3. Tag it: `git tag v0.1.3 && git push origin v0.1.3`. The workflow builds it again, checks that the tag matches `VERSION`, and publishes a release with the `.ipa`, `source.json` (`scripts/source.js`, the SideStore / AltStore source) and the notes. Then it puts that `source.json` on the `store` branch, where SideStore and AltStore read it.
 4. If that last step fails, or for a release made before the `store` branch existed, run the **Source** workflow (Actions → Source → Run workflow) with the release's tag. It refuses a version older than the one already on the branch.
 
 ## How the page talks to the app

@@ -2,7 +2,7 @@
 
 Newest first. `scripts/source.js` copies the section for the version being released into the release notes and into SideStore and AltStore, so write it for the people who use the app, with each paragraph on one line (SideStore shows line breaks as they are). Changes not released yet wait under "Not released yet"; rename that heading to the version when releasing.
 
-## Not released yet
+## 0.1.2
 
 - Music from your PC's 🎵 Music shows the song, the artist, the album and its cover on the lock screen and in Control Center, and keeps playing with the screen locked.
 - Videos from your linked PCs (🖧) can play in the phone's own player too: tap 🎧 Phone player. Where you stopped is saved.
