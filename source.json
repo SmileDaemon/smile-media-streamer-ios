@@ -1,0 +1,49 @@
+{
+  "name": "Smile Media Streamer",
+  "identifier": "local.videobrowser.companion.source",
+  "subtitle": "Your PC's video library on iPhone and iPad.",
+  "description": "Watch the video library on your PC from your iPhone or iPad. Smile Media Streamer runs on the PC; this app connects to it at home or, through Tailscale, from anywhere. It adds what a phone needs: swipe back, lock-screen and headphone controls, AirPlay, picture-in-picture, downloads to the Files app, new-episode alerts and waking the PC from its sleep.\n\nYou need Smile Media Streamer on a PC: https://github.com/SmileDaemon/smile-media-streamer",
+  "iconURL": "https://raw.githubusercontent.com/SmileDaemon/smile-media-streamer-ios/main/Resources/Assets.xcassets/AppIcon.appiconset/AppIcon.png",
+  "website": "https://github.com/SmileDaemon/smile-media-streamer-ios",
+  "tintColor": "#BF00FF",
+  "apps": [
+    {
+      "name": "Smile Media Streamer",
+      "bundleIdentifier": "local.videobrowser.companion",
+      "developerName": "SmileDaemon",
+      "subtitle": "Your PC's video library, on your phone.",
+      "localizedDescription": "Watch the video library on your PC from your iPhone or iPad. Smile Media Streamer runs on the PC; this app connects to it at home or, through Tailscale, from anywhere. It adds what a phone needs: swipe back, lock-screen and headphone controls, AirPlay, picture-in-picture, downloads to the Files app, new-episode alerts and waking the PC from its sleep.\n\nYou need Smile Media Streamer on a PC: https://github.com/SmileDaemon/smile-media-streamer",
+      "iconURL": "https://raw.githubusercontent.com/SmileDaemon/smile-media-streamer-ios/main/Resources/Assets.xcassets/AppIcon.appiconset/AppIcon.png",
+      "tintColor": "#BF00FF",
+      "category": "entertainment",
+      "screenshots": [],
+      "versions": [
+        {
+          "version": "0.1.1",
+          "buildVersion": "7",
+          "date": "2026-12-15",
+          "localizedDescription": "- If iOS's background download service can't be reached, ⬇ Download now fetches the file inside the app instead of failing. Keep the app open until the download is done.\n- Version numbers now stay below 1.0 while Smile Media Streamer is still being finished, so this version follows 1.0.0, which now counts as 0.1.0. AltStore offers it as an update. SideStore only offers higher numbers, so if you have 1.0.0, install this version once by hand: download SmileMediaStreamer.ipa from this version's GitHub release and add it with \"+\" in SideStore. It replaces 1.0.0 and keeps your settings, and later versions update as usual.",
+          "downloadURL": "https://github.com/SmileDaemon/smile-media-streamer-ios/releases/download/v0.1.1/SmileMediaStreamer.ipa",
+          "size": 1113396,
+          "sha256": "874208c2dad8989f648f22ba7534600b28c877670763d2df477fef644f9d2029",
+          "minOSVersion": "16.0"
+        }
+      ],
+      "appPermissions": {
+        "entitlements": [],
+        "privacy": {
+          "NSLocalNetworkUsageDescription": "Connects to the PC that runs Smile Media Streamer on your home network, and wakes it when it's asleep.",
+          "NSPhotoLibraryAddUsageDescription": "Saves the pictures and clips you capture (📷) to your photo library.",
+          "NSCameraUsageDescription": "Takes a photo or video to upload to your PC, when you choose to.",
+          "NSMicrophoneUsageDescription": "Records sound for a video you take to upload to your PC, when you choose to."
+        }
+      },
+      "version": "0.1.1",
+      "versionDate": "2026-12-15",
+      "versionDescription": "- If iOS's background download service can't be reached, ⬇ Download now fetches the file inside the app instead of failing. Keep the app open until the download is done.\n- Version numbers now stay below 1.0 while Smile Media Streamer is still being finished, so this version follows 1.0.0, which now counts as 0.1.0. AltStore offers it as an update. SideStore only offers higher numbers, so if you have 1.0.0, install this version once by hand: download SmileMediaStreamer.ipa from this version's GitHub release and add it with \"+\" in SideStore. It replaces 1.0.0 and keeps your settings, and later versions update as usual.",
+      "downloadURL": "https://github.com/SmileDaemon/smile-media-streamer-ios/releases/download/v0.1.1/SmileMediaStreamer.ipa",
+      "size": 1113396
+    }
+  ],
+  "news": []
+}
