@@ -19,13 +19,13 @@
       "screenshots": [],
       "versions": [
         {
-          "version": "0.1.1",
-          "buildVersion": "7",
-          "date": "2026-12-15",
-          "localizedDescription": "- If iOS's background download service can't be reached, ⬇ Download now fetches the file inside the app instead of failing. Keep the app open until the download is done.\n- Version numbers now stay below 1.0 while Smile Media Streamer is still being finished, so this version follows 1.0.0, which now counts as 0.1.0. AltStore offers it as an update. SideStore only offers higher numbers, so if you have 1.0.0, install this version once by hand: download SmileMediaStreamer.ipa from this version's GitHub release and add it with \"+\" in SideStore. It replaces 1.0.0 and keeps your settings, and later versions update as usual.",
-          "downloadURL": "https://github.com/SmileDaemon/smile-media-streamer-ios/releases/download/v0.1.1/SmileMediaStreamer.ipa",
-          "size": 1113396,
-          "sha256": "874208c2dad8989f648f22ba7534600b28c877670763d2df477fef644f9d2029",
+          "version": "0.1.2",
+          "buildVersion": "11",
+          "date": "2026-12-16",
+          "localizedDescription": "- Music from your PC's 🎵 Music shows the song, the artist, the album and its cover on the lock screen and in Control Center, and keeps playing with the screen locked.\n- Videos from your linked PCs (🖧) can play in the phone's own player too: tap 🎧 Phone player. Where you stopped is saved.\n- The SideStore / AltStore source has a new address that won't change again: https://raw.githubusercontent.com/SmileDaemon/smile-media-streamer-ios/store/source.json. Versions below 1.0 are now marked as pre-releases, so the old address (ending in releases/latest/download/source.json) stopped working. If you added the old one, open Sources, remove it, then add the new one. The app stays installed with its settings.",
+          "downloadURL": "https://github.com/SmileDaemon/smile-media-streamer-ios/releases/download/v0.1.2/SmileMediaStreamer.ipa",
+          "size": 1118715,
+          "sha256": "d01baf6230e5d3ee7eee70fb477346b0e5278262608c520152475203e78626eb",
           "minOSVersion": "16.0"
         }
       ],
@@ -38,11 +38,11 @@
           "NSMicrophoneUsageDescription": "Records sound for a video you take to upload to your PC, when you choose to."
         }
       },
-      "version": "0.1.1",
-      "versionDate": "2026-12-15",
-      "versionDescription": "- If iOS's background download service can't be reached, ⬇ Download now fetches the file inside the app instead of failing. Keep the app open until the download is done.\n- Version numbers now stay below 1.0 while Smile Media Streamer is still being finished, so this version follows 1.0.0, which now counts as 0.1.0. AltStore offers it as an update. SideStore only offers higher numbers, so if you have 1.0.0, install this version once by hand: download SmileMediaStreamer.ipa from this version's GitHub release and add it with \"+\" in SideStore. It replaces 1.0.0 and keeps your settings, and later versions update as usual.",
-      "downloadURL": "https://github.com/SmileDaemon/smile-media-streamer-ios/releases/download/v0.1.1/SmileMediaStreamer.ipa",
-      "size": 1113396
+      "version": "0.1.2",
+      "versionDate": "2026-12-16",
+      "versionDescription": "- Music from your PC's 🎵 Music shows the song, the artist, the album and its cover on the lock screen and in Control Center, and keeps playing with the screen locked.\n- Videos from your linked PCs (🖧) can play in the phone's own player too: tap 🎧 Phone player. Where you stopped is saved.\n- The SideStore / AltStore source has a new address that won't change again: https://raw.githubusercontent.com/SmileDaemon/smile-media-streamer-ios/store/source.json. Versions below 1.0 are now marked as pre-releases, so the old address (ending in releases/latest/download/source.json) stopped working. If you added the old one, open Sources, remove it, then add the new one. The app stays installed with its settings.",
+      "downloadURL": "https://github.com/SmileDaemon/smile-media-streamer-ios/releases/download/v0.1.2/SmileMediaStreamer.ipa",
+      "size": 1118715
     }
   ],
   "news": []
