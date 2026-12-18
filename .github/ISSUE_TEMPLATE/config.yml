@@ -1,0 +1,10 @@
+# Issues → New issue: bug reports for the iPhone app go to the main repository's bug form ("Device: iOS app"), the same
+# place as the app's Settings → About → Report a bug, so every report is in one list. Blank issues stay open here.
+blank_issues_enabled: true
+contact_links:
+  - name: Report a bug
+    url: https://github.com/SmileDaemon/smile-media-streamer/issues/new?template=bug_report.yml
+    about: Bugs in the iPhone app go in the main repository's bug form. Pick "iOS app" under Device.
+  - name: Website and downloads
+    url: https://smiledaemon.github.io/smile-media-streamer/
+    about: Download Smile Media Streamer for the PC and read how it works.

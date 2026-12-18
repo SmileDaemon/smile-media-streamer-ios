@@ -42,6 +42,10 @@ Then, on the PC, open Smile Media Streamer's **Settings → Other devices** for 
 
 **With a Mac and Xcode:** `brew install xcodegen`, `node scripts/build.js --project`, open `SmileMediaStreamer.xcodeproj`, choose your team under Signing & Capabilities, connect the iPhone and press Run.
 
+## Reporting a bug
+
+In the app, open **Settings → About → Report a bug**, or use the [bug form](https://github.com/SmileDaemon/smile-media-streamer/issues/new?template=bug_report.yml) in the main repository and pick **iOS app** under Device. All bug reports go there, the iPhone app's too. Settings → This phone app shows the app's version, and Settings → About shows the PC's.
+
 ## Building
 
     node scripts/build.js               # unsigned dist/SmileMediaStreamer.ipa
